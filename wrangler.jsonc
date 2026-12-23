@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "voltane-local",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ENGINE", "class_name": "EngineDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EngineDO"] }],
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*", "/v1/*", "/health"] },
+  "build": { "command": "npm run -s ui", "watch_dir": ["ui", "client"] },
+  // LOCAL: dev login, test balance, simulated chain (scripts/fake-chain.mjs). Addresses here are not real.
+  "vars": { "ENV": "local", "APP_NAME": "Voltane", "ALLOWED_ORIGINS": "http://localhost:5173", "POSITIONS": "on", "FAUCET_USD": "50", "POS_MAX_USER_USD": "20", "POS_MAX_TOTAL_USD": "100", "DEPOSIT_MAX_USD": "20",
+    "CHAIN_ID": "31337", "RPC_URL": "http://127.0.0.1:8546", "CONFIRMATIONS": "2", "TOKEN_ADDRESS": "0x00000000000000000000000000000000000fa4e5", "TREASURY": "0x000000000000000000000000000000000000dea1" },
+  "env": {
+    "testnet": {
+      "name": "voltane-testnet",
+      "build": { "command": "npm run -s ui:all", "watch_dir": ["ui", "client"] },
+      "durable_objects": { "bindings": [{ "name": "ENGINE", "class_name": "EngineDO" }] },
+      "vars": {
+        "ENV": "testnet", "APP_NAME": "Voltane", "POSITIONS": "on", "FAUCET_USD": "50", "POS_MAX_USER_USD": "20", "POS_MAX_TOTAL_USD": "100", "MAX_USERS": "30",
+        "SOCIAL_X": "", "SOCIAL_GITHUB": "", // set: https://x.com/NAME and https://github.com/NAME
+        "ALLOWED_ORIGINS": "",   // set: frontend origin
+        "PRIVY_APP_ID": "", // Privy app for testing only; mainnet uses a separate app
+        "CHAIN_ID": "46630", "RPC_URL": "https://rpc.testnet.chain.robinhood.com", "RPC_BACKUP": "https://robinhood-testnet.drpc.org", "CONFIRMATIONS": "20", "DEPOSIT_MAX_USD": "20",
+        "TOKEN_ADDRESS": "0x7E955252E15c84f5768B83c41a71F9eba181802F", // official testnet USDG, docs.paxos.com
+        "TREASURY": "", // testing only, do not send real money
+        "LOOP_XPUB": ""
+      }
+    },
+    "mainnet": {
+      "name": "voltane",
+      "build": { "command": "npm run -s ui:all" },
+      "durable_objects": { "bindings": [{ "name": "ENGINE", "class_name": "EngineDO" }] },
+      "vars": {
+        "ENV": "mainnet", "APP_NAME": "Voltane", "MAX_USERS": "1", "DAILY_REQUESTS": "100", "GLOBAL_DAILY_TOKENS": "5000000",
+        "POSITIONS": "off", "POS_MAX_USER_USD": "1", "POS_MAX_TOTAL_USD": "10", "DEPOSIT_MAX_USD": "2",
+        "CLOSE_AT": "",          // set: closing date, e.g. 2027-01-10T12:00:00Z
+        "SOCIAL_X": "", "SOCIAL_GITHUB": "", // set: https://x.com/NAME and https://github.com/NAME
+        "ALLOWED_ORIGINS": "",   // set: frontend origin
+        "PRIVY_APP_ID": "",      // set: from the Privy dashboard
+        "TREASURY": "",          // set: treasury wallet address (public address only)
+        "LOOP_XPUB": "",         // set: from npm run keys
+        "COIN_ADDRESS": "",      // set: coin address after launch
+        "CHAIN_ID": "4663", "RPC_URL": "https://rpc.mainnet.chain.robinhood.com", "RPC_BACKUP": "https://robinhood-mainnet.drpc.org", "CONFIRMATIONS": "20",
+        "TOKEN_ADDRESS": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+      }
+    }
+  }
+}

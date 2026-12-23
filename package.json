@@ -1,0 +1,47 @@
+{
+  "name": "voltane",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui",
+    "keys": "node scripts/genkeys.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "deploy:testnet": "wrangler deploy --env testnet",
+    "preflight": "node scripts/preflight.mjs",
+    "set-key": "node scripts/set-key.mjs",
+    "push-secrets": "node scripts/push-secrets.mjs",
+    "deploy:mainnet": "node scripts/preflight.mjs && wrangler deploy --env mainnet",
+    "ui": "npm run -s ui:css && esbuild ui/app.ts ui/dev-wallet.ts ui/landing.tsx --bundle --format=esm --target=es2022 --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=public --log-level=warning",
+    "ui:css": "tailwindcss -i ui/styles.css -o public/style.css --minify",
+    "ui:privy": "node -e \"fs.rmSync('public/privy',{recursive:true,force:true})\" && esbuild ui/privy.tsx --bundle --splitting --format=esm --target=es2022 --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=public/privy --log-level=warning",
+    "ui:all": "npm run -s ui && npm run -s ui:privy",
+    "dev:privy": "wrangler dev --env testnet --port 8790 --inspector-port 9331 --persist-to .wrangler/privy"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.1",
+    "@privy-io/react-auth": "^3.54.0",
+    "@scure/bip32": "^2.5.0",
+    "@scure/bip39": "^2.5.0",
+    "clsx": "^2.1.1",
+    "jose": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "viem": "^2.58.15"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@fontsource-variable/overpass-mono": "^5.3.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

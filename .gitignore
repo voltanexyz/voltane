@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars*
+secrets/
+*.log
+
+# built by npm run ui:all
+public/app.js
+public/dev-wallet.js
+public/landing.js
+public/style.css
+public/privy/

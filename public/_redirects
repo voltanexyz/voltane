@@ -1,0 +1,25 @@
+# Clean page addresses. Every page is the same app, ui/app.ts picks what to show.
+/chat / 200
+/chat/ /chat 301
+/market / 200
+/market/ /market 301
+/lend / 200
+/lend/ /lend 301
+/positions / 200
+/positions/ /positions 301
+/loop / 200
+/loop/ /loop 301
+/balance / 200
+/balance/ /balance 301
+/info / 200
+/info/ /info 301
+/login / 200
+/login/ /login 301
+/prices / 200
+/prices/ /prices 301
+/uses / 200
+/uses/ /uses 301
+/how / 200
+/how/ /how 301
+/faq / 200
+/faq/ /faq 301
