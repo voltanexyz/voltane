@@ -1,7 +1,7 @@
 import { getAddress, isAddress } from 'viem'
 import { devToken, requireAdmin, subject } from './auth.ts'
 import { balances, chainReady, coinInfo, rpc, transfersIn } from './chain.ts'
-import { closeAt, engineConfig, missing, publicCoin, type Env } from './config.ts'
+import { closeAt, engineConfig, githubLink, missing, publicCoin, publicSocial, xLink, type Env } from './config.ts'
 import type { Op, Result } from './durable.ts'
 import { MODELS, modelById } from './models.ts'
 import { loadServerKey, openRequest, SCHEME, sealResponse, type ServerKey } from './seal.ts'
@@ -22,7 +22,7 @@ async function body(req: Request): Promise<any> {
 }
 const num = (s: string) => { const n = Number(s); return Number.isSafeInteger(n) && n > 0 ? n : fail('not_found', 'Not found', 404) }
 
-function publicConfig(e: Env, key: ServerKey, stored?: string) {
+function publicConfig(e: Env, key: ServerKey, stored?: string, links?: string) {
   const c = engineConfig(e), end = closeAt(e), coin = publicCoin(e, stored)
   return {
     app: e.APP_NAME, env: e.ENV, ready: missing(e).length === 0,
@@ -31,7 +31,7 @@ function publicConfig(e: Env, key: ServerKey, stored?: string) {
     features: { deposits: chainReady(e), faucet: c.faucet > 0, faucetUsd: c.faucet, positions: c.positions, loopOnchain: !!e.LOOP_XPUB && chainReady(e) },
     limits: { users: c.maxUsers, requestsPerDay: c.dailyRequests, maxTokens: CHAT_OUT, suggestedMaxDepositUsd: Number(e.DEPOSIT_MAX_USD ?? 2) },
     seal: { kid: key.kid, publicKey: key.publicKey, scheme: SCHEME },
-    social: { x: /^https:\/\/(x|twitter)\.com\/\w+$/.test(e.SOCIAL_X ?? '') ? e.SOCIAL_X : null, github: /^https:\/\/github\.com\/[\w./-]+$/.test(e.SOCIAL_GITHUB ?? '') ? e.SOCIAL_GITHUB : null },
+    social: publicSocial(e, links),
     models: MODELS.map(({ id, name, maker, list, floor }) => ({ id, name, maker, list, floor })),
     // The frontend must show this to everyone, including prospective coin buyers.
     notice: {
@@ -56,7 +56,7 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
   if (admin) return ok(await adminRoute(k, req, e, call, need))
 
   const key = await (sealKey ??= loadServerKey(e.SEAL_PRIVATE_JWK!).catch((x) => { sealKey = undefined; throw x }))
-  if (k === 'GET /api/config') return ok(publicConfig(e, key, await call('coin')))
+  if (k === 'GET /api/config') { const [coin, links] = await Promise.all([call('coin'), call('links')]); return ok(publicConfig(e, key, coin, links)) }
   if (k === 'GET /api/markets') return ok(await call('markets'))
   if (k === 'GET /api/history') return ok(await call('history'))
   if (k === 'GET /api/ws') { if (req.headers.get('upgrade') !== 'websocket') fail('invalid', 'WebSocket required', 426); return stub.fetch(req) }
@@ -175,6 +175,18 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
       const coin = /^Coin: (none|0x[0-9a-fA-F]{40})$/m.exec(message)?.[1] ?? fail('bad_nonce', 'The request expired, try again')
       if (!(await stub.verify(boss!, message, signature))) fail('bad_signature', 'The signature is not from the owner wallet')
       return ok(await call('setCoin', coin === 'none' ? '' : coin))
+    }
+    // Site links follow the same rule: a wrong link can send visitors to a fake account.
+    case 'POST /api/owner/links/check': {
+      const b = await body(req), x = xLink(String(b.x ?? '')) ?? fail('invalid', 'This is not a valid X link or username'), github = githubLink(String(b.github ?? '')) ?? fail('invalid', 'This is not a valid GitHub link')
+      const nonce = randomHex(16)
+      return ok({ ...await call('nonce', me, nonce, `${e.APP_NAME}: set the site links.\n\nX: ${x || 'none'}\nGitHub: ${github || 'none'}\n\nThis is not a transaction and does not move any funds.\nSite: ${url.host}\nAccount: ${me}\nNonce: ${nonce}`), x, github })
+    }
+    case 'POST /api/owner/links': {
+      const b = await body(req), signature = text(b.signature, 'signature', 200), message: string = await call('takeNonce', me, text(b.nonce, 'nonce', 64))
+      const m = /^X: (\S+)\nGitHub: (\S+)$/m.exec(message) ?? fail('bad_nonce', 'The request expired, try again'), v = (s: string) => s === 'none' ? '' : s
+      if (!(await stub.verify(boss!, message, signature))) fail('bad_signature', 'The signature is not from the owner wallet')
+      return ok(await call('setLinks', v(m[1]), v(m[2])))
     }
     // Bridge to the simulated chain. Only exists on a local machine.
     case 'POST /api/dev/rpc': {

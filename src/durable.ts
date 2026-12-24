@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { verifyMessage } from 'viem'
 import { chainReady, loopAddress, scan } from './chain.ts'
-import { engineConfig, missing, publicCoin, type Env } from './config.ts'
+import { engineConfig, missing, publicCoin, publicSocial, type Env } from './config.ts'
 import { Engine } from './engine.ts'
 import type { Sql } from './ledger.ts'
 import { AppError } from './util.ts'
@@ -17,7 +17,7 @@ const OPS = {
   positions: '', positionQuote: '', openPosition: '', closePosition: '',
   loops: '', createLoop: '', updateLoop: '', rotateKey: '', fundLoop: '', defundLoop: '', deleteLoop: '',
   holdUser: '', holdLoop: '', settle: '', nonce: '', takeNonce: '', linkWallet: '', recordTransfer: '', assignTransfer: '',
-  withdraw: '', withdrawals: '', rejectWithdrawal: '', withdrawal: '', payWithdrawal: '', overview: '', pause: '', testVault: '', loopAddresses: '', purge: '', coin: '', setCoin: 'm',
+  withdraw: '', withdrawals: '', rejectWithdrawal: '', withdrawal: '', payWithdrawal: '', overview: '', pause: '', testVault: '', loopAddresses: '', purge: '', coin: '', setCoin: 'm', links: '', setLinks: 'm',
 } as const
 export type Op = keyof typeof OPS
 
@@ -49,7 +49,7 @@ export class EngineDO extends DurableObject<Env> {
   async verify(address: string, message: string, signature: string): Promise<boolean> {
     return verifyMessage({ address: address as `0x${string}`, message, signature: signature as `0x${string}` }).catch(() => false)
   }
-  private news() { return JSON.stringify({ type: 'markets', data: this.eng.markets(), coin: publicCoin(this.env, this.eng.coin()) }) }
+  private news() { return JSON.stringify({ type: 'markets', data: this.eng.markets(), coin: publicCoin(this.env, this.eng.coin()), social: publicSocial(this.env, this.eng.links()) }) }
   private broadcast() {
     const s = this.ctx.getWebSockets()
     if (!s.length) return

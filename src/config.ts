@@ -30,6 +30,15 @@ export function publicCoin(e: Env, stored?: string): { address: string; ticker: 
   return /^0x[0-9a-fA-F]{40}$/.test(address) ? { address, ticker: /^[A-Z0-9]{1,10}$/.test(e.COIN_TICKER ?? '') ? e.COIN_TICKER! : null } : null
 }
 
+/** Accepts a full link or just the name. '' = none, null = not valid. */
+export const xLink = (v: string) => { const t = v.trim(), m = /^(?:(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/|@)?(\w{1,15})\/?(?:\?\S*)?$/i.exec(t); return !t ? '' : m ? `https://x.com/${m[1]}` : null }
+export const githubLink = (v: string) => { const t = v.trim(), m = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([a-z\d][a-z\d-]{0,38}(?:\/[\w.-]{1,100})?)\/?$/i.exec(t); return !t ? '' : m ? `https://github.com/${m[1]}` : null }
+/** Links saved at /admin win over the config file. */
+export function publicSocial(e: Env, stored?: string): { x: string | null; github: string | null } {
+  const s = stored ? JSON.parse(stored) : { x: e.SOCIAL_X ?? '', github: e.SOCIAL_GITHUB ?? '' }
+  return { x: xLink(s.x) || null, github: githubLink(s.github) || null }
+}
+
 /** What is still missing. Mainnet rejects every action until this list is empty. */
 export function missing(e: Env): string[] {
   const need: string[] = []

@@ -568,6 +568,8 @@ export class Engine {
   coin(): string | undefined { return this.meta('coin') }
   /** Empty = no coin shown. */
   setCoin(address: string) { this.setMeta('coin', address); return { address } }
+  links(): string | undefined { return this.meta('links') }
+  setLinks(x: string, github: string) { this.setMeta('links', JSON.stringify({ x, github })); return { x, github } }
   pause(on: boolean) { this.setMeta('paused', on ? '1' : '0'); return { paused: on } }
   testVault(amount: unknown) {
     if (!this.cfg.faucet) fail('disabled', 'Testnet only', 403)

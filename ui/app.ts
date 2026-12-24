@@ -305,19 +305,20 @@ function info(): Kid[] {
 const linkWal = async (w: Wal) => { const n = await api('POST', '/api/wallets/nonce'); await api('POST', '/api/wallets/link', { address: w.address, nonce: n.nonce, signature: await w.sign(n.message) }) }
 /** Owner only. The server checks every request; hiding the form here is just for clarity. */
 function admin(): Kid[] {
-  const box = h('section.card'), top = head('Admin', 'Publish the coin address on the site.')
+  const box = h('section.card'), soc = h('section.card'), top = head('Admin', 'Coin address and links shown on the site.')
   let state = ''
   const draw = () => {
+    soc.hidden = !token || !me.owner
     if (!token) return box.replaceChildren(h('h2', {}, 'Owner wallet only'), h('p.dim', {}, 'Connect the owner wallet to open this page.'), btn('Connect Wallet', () => openConnect()))
     const linked = me.wallets.map((w: J) => w.address), free = (bridge?.wallets ?? []).filter((w) => !linked.includes(w.address))
     if (!me.owner) return box.replaceChildren(h('h2', {}, 'Owner wallet only'), h('p.dim', {}, 'This account cannot open the admin page.'), h('div.stack', {}, free.map((w) => btn(`Verify ${short(w.address)}`, (b) => act(b, () => linkWal(w), 'Wallet verified')))))
     const now = cfg.notice.coin, inp = h('input', { placeholder: '0x…', autocomplete: 'off', spellcheck: false, maxLength: 42 }), out = h('div', { 'aria-live': 'polite' })
-    const sign = async (n: J) => {
+    const sign = async (path: string, n: J) => {
       const signers = bridge?.wallets ?? []; let err: any
-      for (const w of signers.filter((x) => linked.includes(x.address))) try { const signature = await w.sign(n.message); await api('POST', '/api/owner/coin', { nonce: n.nonce, signature }); return } catch (e) { err = e; break }
+      for (const w of signers.filter((x) => linked.includes(x.address))) try { const signature = await w.sign(n.message); await api('POST', path, { nonce: n.nonce, signature }); return } catch (e) { err = e; break }
       throw err ?? new Error('Select the owner wallet in OKX first')
     }
-    const send = (b: HTMLButtonElement, address: string, done: string) => act(b, async () => { await sign(await api('POST', '/api/owner/coin/check', { address })); await reloadCoin() }, done)
+    const send = (b: HTMLButtonElement, address: string, done: string) => act(b, async () => { await sign('/api/owner/coin', await api('POST', '/api/owner/coin/check', { address })); await reload() }, done)
     const check = btn('Check address', (b) => act(b, async () => {
       const n = await api('POST', '/api/owner/coin/check', { address: inp.value.trim() }), same = n.symbol === n.ticker
       out.replaceChildren(h('div.quote', {}, line('Address', short(n.address)), line('Ticker on the contract', n.symbol ? `$${n.symbol}` : 'Could not be read'), line('Ticker on the site', n.ticker ? `$${n.ticker}` : 'Not set')),
@@ -327,14 +328,22 @@ function admin(): Kid[] {
     inp.oninput = () => out.replaceChildren()
     box.replaceChildren(...[h('h2', {}, 'Coin address'), h('p.dim', {}, now ? 'Live on the site now:' : 'Nothing is published. Visitors see $**** until you publish the address.'), now && h('p.key', {}, now),
       field(now ? 'Replace with' : 'Contract address', inp), check, out, now && h('div', { style: 'margin-top:16px' }, btn('Remove from the site', (b) => confirm('Hide the coin address and ticker from everyone?') && send(b, '', 'The coin address is hidden'), '.alt'))].filter(Boolean) as any[])
+    const link = (v: string | null, placeholder: string) => h('input', { value: v ?? '', placeholder, autocomplete: 'off', spellcheck: false, maxLength: 160 })
+    const x = link(cfg.social.x, 'https://x.com/name'), gh = link(cfg.social.github, 'https://github.com/name/repo')
+    soc.replaceChildren(h('h2', {}, 'Social links'), h('p.dim', {}, 'Leave a field empty and its icon says the account is coming soon.'), field('X', x), field('GitHub', gh),
+      btn('Save links', (b) => act(b, async () => { await sign('/api/owner/links', await api('POST', '/api/owner/links/check', { x: x.value, github: gh.value })); await reload() }, 'The links are live'), '.wide'))
   }
   // Redraw only when something changed, so a background refresh does not wipe the form.
-  refresh = () => { const s = JSON.stringify([!!token, me?.owner, cfg.notice.coin, me?.wallets?.length, bridge?.wallets?.map((w) => w.address)]); if (s !== state) { state = s; draw() } }
-  return [top, h('div.two', {}, h('div.stack', {}, box))]
+  refresh = () => { const s = JSON.stringify([!!token, me?.owner, cfg.notice.coin, cfg.social, me?.wallets?.length, bridge?.wallets?.map((w) => w.address)]); if (s !== state) { state = s; draw() } }
+  return [top, h('div.two', {}, h('div.stack', {}, box), h('div.stack', {}, soc))]
 }
 /** Applies a newly published coin without a reload. */
 function setCoin(c: J) { if (c === undefined || (c?.address ?? null) === cfg.notice.coin) return; cfg.notice.coin = c?.address ?? null; cfg.notice.ticker = c?.ticker ?? null; foot(); drawLand(); if (page() === 'info') go(); else if (page() === 'admin') refresh?.() }
-const reloadCoin = async () => { const n = (await get('/api/config')).notice; setCoin(n.coin ? { address: n.coin, ticker: n.ticker } : null) }
+function setSocial(s: J) {
+  if (!s || JSON.stringify(s) === JSON.stringify(cfg.social)) return
+  cfg.social = s; $('social').replaceChildren(...social()); document.querySelector('#nav .inmenu')?.replaceChildren(...social()); foot(); if (page() === 'admin') refresh?.()
+}
+const reload = async () => { const c = await get('/api/config'), n = c.notice; setCoin(n.coin ? { address: n.coin, ticker: n.ticker } : null); setSocial(c.social) }
 const PAGES: Record<string, [string, () => Kid[]]> = { chat: ['Chat', chat], market: ['Market', market], lend: ['Rent & lend', lend], positions: ['Long / short', positions], loop: ['Loop', loops], balance: ['Balance', wallet], info: ['Info', info], admin: ['Admin', admin] }
 
 let authError = '', busy = false, step = '', failed = ''
@@ -433,7 +442,7 @@ function go() {
 let wsTry = 0
 function socket() {
   const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`)
-  w.onmessage = (e) => { const d = JSON.parse(e.data); markets = d.data; strip(); setCoin(d.coin); wsTry = 0; if (page() === 'market' && token && !document.hidden) refresh?.() }
+  w.onmessage = (e) => { const d = JSON.parse(e.data); markets = d.data; strip(); setCoin(d.coin); setSocial(d.social); wsTry = 0; if (page() === 'market' && token && !document.hidden) refresh?.() }
   w.onclose = () => setTimeout(socket, Math.min(60_000, 3_000 * 2 ** wsTry++) * (0.7 + Math.random() * 0.6))
 }
 try {
