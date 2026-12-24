@@ -86,9 +86,8 @@ header nav{position:absolute;top:calc(100% + 8px);left:0;right:0;flex-direction:
 body[data-menu]::after{content:"";position:fixed;inset:0;z-index:10;background:#1e3a6859}}
 @media(max-width:860px){h1{font-size:32px}main{padding-top:24px}.two{grid-template-columns:minmax(0,1fr)}.card{padding:18px}.msg{max-width:92%}footer{padding-top:44px}.fg{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px}.fi{grid-column:1/-1}}
 @media(max-width:560px){.fg{grid-template-columns:repeat(2,minmax(0,1fr))}.fb{padding-top:20px}.fb button.link{margin-left:0}.card .digits{height:44px}.card .lcd{padding:14px}header>.social{display:none}header .inmenu{display:flex;margin:12px 0 0 6px}header button.connect,.acct{min-height:46px;padding-inline:15px}header .brand{gap:8px}header .brand img{width:28px;height:28px}#who{margin-left:auto}.acct span{display:none}.brand b{font-size:18px}.connect{padding:8px 12px}}
-.notice .short{display:none}
 /* phones: the thing you came to do comes first */
-@media(max-width:860px){.notice .long{display:none}.notice .short{display:inline}.notice a{display:inline-block;padding:4px 0;font-weight:600}
+@media(max-width:860px){
 .head{gap:10px;margin-bottom:18px}.two{display:flex;flex-direction:column;align-items:stretch;gap:12px}.two>.stack{display:contents}.two>.stack>:empty{display:none}.o3{order:3}.o4{order:4}
 .chat{height:calc(100dvh - 318px);min-height:400px}.chat select{flex:none;margin:0 0 12px}.log{max-height:none;min-height:0;margin-bottom:12px;scrollbar-width:none}
 .history .scroll{max-height:400px}.history td{font-size:15px}.prices :is(th,td):nth-child(3){display:none}.chart svg{height:104px}#toast{top:88px;bottom:auto}main{padding-bottom:48px}}

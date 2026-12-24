@@ -2,12 +2,12 @@
 
 <h1 align="center">Voltane</h1>
 
-<p align="center"><b>Intelligence, yours to trade.</b><br>A temporary market for AI tokens on Robinhood Chain.</p>
+<p align="center"><b>Intelligence, yours to trade.</b><br>A market for AI tokens on Robinhood Chain.</p>
 
 Buy DeepSeek, Z.ai, and Qwen tokens by the million. Use what you need in chat or through your agent. Sell, rent out, or lend what remains.
 
 > [!IMPORTANT]
-> Voltane is a short-lived service with a fixed closing date, shown on every page. When it closes, credits are bought back at the floor price and balances are returned. Any related coin has no use after that date. The service is in closed testing right now.
+> The service is in closed testing right now. Read the current terms at [voltane.xyz/info](https://voltane.xyz/info) before you deposit or buy any related coin.
 
 ## What it does
 

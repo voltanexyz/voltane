@@ -33,7 +33,7 @@ function publicConfig(e: Env, key: ServerKey, stored?: string, links?: string) {
     seal: { kid: key.kid, publicKey: key.publicKey, scheme: SCHEME },
     social: publicSocial(e, links),
     models: MODELS.map(({ id, name, maker, list, floor }) => ({ id, name, maker, list, floor })),
-    // The frontend must show this to everyone, including prospective coin buyers.
+    // The date is shown on /info and on the deposit form. The landing page links to /info.
     notice: {
       closesAt: end ? new Date(end).toISOString() : null, coin: coin?.address ?? null, ticker: coin?.ticker ?? null,
       text: end ? `This service is temporary and closes permanently on ${new Date(end).toUTCString()}. After that, all credits are bought back at the floor price and balances are returned. Any related coin has no use after that date.` : 'Test version. Balances have no cash value.',
@@ -144,7 +144,7 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
     }
     case 'POST /api/wallets/nonce': {
       const nonce = randomHex(16)
-      return ok(await call('nonce', me, nonce, `${e.APP_NAME}: link this wallet to my account.\n\nThis is not a transaction and does not move any funds.\nSite: ${url.host}\nNetwork: ${e.CHAIN_ID}\nAccount: ${me}\nNonce: ${nonce}`))
+      return ok(await call('nonce', me, nonce, `${e.APP_NAME}: link this wallet to my account.\n\nThis is not a transaction and does not move any funds.\nSite: ${e.SITE_HOST || url.host}\nNetwork: ${e.CHAIN_ID}\nAccount: ${me}\nNonce: ${nonce}`))
     }
     case 'POST /api/wallets/link': {
       const b = await body(req), address = text(b.address, 'address', 42), signature = text(b.signature, 'signature', 200)
@@ -167,7 +167,7 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
         symbol = (await coinInfo(e, address)).symbol
       }
       const nonce = randomHex(16), what = off ? 'remove the coin address' : 'publish the coin address'
-      const n = await call('nonce', me, nonce, `${e.APP_NAME}: ${what}.\n\nCoin: ${off ? 'none' : address}\n\nThis is not a transaction and does not move any funds.\nSite: ${url.host}\nNetwork: ${e.CHAIN_ID}\nAccount: ${me}\nNonce: ${nonce}`)
+      const n = await call('nonce', me, nonce, `${e.APP_NAME}: ${what}.\n\nCoin: ${off ? 'none' : address}\n\nThis is not a transaction and does not move any funds.\nSite: ${e.SITE_HOST || url.host}\nNetwork: ${e.CHAIN_ID}\nAccount: ${me}\nNonce: ${nonce}`)
       return ok({ ...n, address, symbol, ticker: e.COIN_TICKER ?? null })
     }
     case 'POST /api/owner/coin': {
@@ -180,7 +180,7 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
     case 'POST /api/owner/links/check': {
       const b = await body(req), x = xLink(String(b.x ?? '')) ?? fail('invalid', 'This is not a valid X link or username'), github = githubLink(String(b.github ?? '')) ?? fail('invalid', 'This is not a valid GitHub link')
       const nonce = randomHex(16)
-      return ok({ ...await call('nonce', me, nonce, `${e.APP_NAME}: set the site links.\n\nX: ${x || 'none'}\nGitHub: ${github || 'none'}\n\nThis is not a transaction and does not move any funds.\nSite: ${url.host}\nAccount: ${me}\nNonce: ${nonce}`), x, github })
+      return ok({ ...await call('nonce', me, nonce, `${e.APP_NAME}: set the site links.\n\nX: ${x || 'none'}\nGitHub: ${github || 'none'}\n\nThis is not a transaction and does not move any funds.\nSite: ${e.SITE_HOST || url.host}\nAccount: ${me}\nNonce: ${nonce}`), x, github })
     }
     case 'POST /api/owner/links': {
       const b = await body(req), signature = text(b.signature, 'signature', 200), message: string = await call('takeNonce', me, text(b.nonce, 'nonce', 64))

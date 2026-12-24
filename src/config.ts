@@ -1,6 +1,6 @@
 export interface Env {
   ENGINE: DurableObjectNamespace<import('./durable.ts').EngineDO>
-  ENV: string; APP_NAME: string; CLOSE_AT?: string; ALLOWED_ORIGINS?: string
+  ENV: string; APP_NAME: string; CLOSE_AT?: string; ALLOWED_ORIGINS?: string; SITE_HOST?: string
   MAX_USERS?: string; DAILY_REQUESTS?: string; GLOBAL_DAILY_TOKENS?: string; POSITIONS?: string; FAUCET_USD?: string
   POS_MAX_USER_USD?: string; POS_MAX_TOTAL_USD?: string; DEPOSIT_MAX_USD?: string
   CHAIN_ID?: string; RPC_URL?: string; RPC_BACKUP?: string; TOKEN_ADDRESS?: string; TREASURY?: string; CONFIRMATIONS?: string; LOOP_XPUB?: string

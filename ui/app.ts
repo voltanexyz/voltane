@@ -72,8 +72,9 @@ function chart(m: J) {
   return h('div.chart', {}, s, h('p', {}, h('span', {}, `Buyback ${price(m.floor)}`), h('span', {}, `Issue ${price(m.list)}`)))
 }
 const table = (head: string[], rows: Kid[][], none: string | Node) => rows.length ? h('div.scroll', {}, h('table', {}, h('thead', {}, h('tr', {}, head.map((x) => h('th', {}, x)))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c))))))) : typeof none === 'string' ? h('p.dim', { style: 'margin:0' }, none) : none
-/** Full notice on wide screens. Phones get one line with the closing date and a link; the full text stays in the footer and on /info. */
-const notice = () => { const end = cfg.notice.closesAt; return h('p.notice', {}, h('span' + (end ? '.long' : ''), {}, cfg.notice.text), end && h('span.short', {}, `Temporary service. Closes permanently on ${new Date(end).toLocaleDateString('en-US', { dateStyle: 'medium' })}. `, h('a', { href: '/info' }, 'Details'))) }
+/** Test versions say so on every page. The closing date is shown where people pay: the deposit form and /info. The landing page links there. */
+const notice = () => cfg.notice.closesAt ? '' : h('p.notice', {}, cfg.notice.text)
+const endDate = () => new Date(cfg.notice.closesAt).toLocaleDateString('en-US', { dateStyle: 'long' })
 const small = () => matchMedia('(max-width:860px)').matches
 const head = (t: string, s: string) => h('div.head', {}, h('div', {}, h('h1', {}, t), h('p.dim', {}, s)), notice())
 const line = (a: string, b: Kid) => h('div', {}, h('span', {}, a), h('b', {}, b))
@@ -116,7 +117,7 @@ function foot() {
     col('Product', [to('Chat', 'chat'), to('Market', 'market'), to('Rent & lend', 'lend'), cfg.features.positions && to('Long / short', 'positions')]),
     col('Wallet', [to('Deposit and withdraw', 'balance'), to('Loop for agents', 'loop'), ex('Treasury', cfg.chain.treasury), ex('USDG contract', cfg.chain.usdg)]),
     col('Learn', [to('Prices', 'prices'), to('How it works', 'how'), to('FAQ', 'faq'), to('Info and risks', 'info')])),
-    h('div.fb', {}, h('p', {}, `© ${new Date().getFullYear()} ${cfg.app}. ${cfg.notice.text}`), h('p', {}, `${NET[cfg.chain.id]?.name ?? 'Network'}. Not affiliated with Robinhood, Paxos, or OKX.`),
+    h('div.fb', {}, h('p', {}, `© ${new Date().getFullYear()} ${cfg.app}.${cfg.notice.closesAt ? '' : ' ' + cfg.notice.text}`), h('p', {}, `${NET[cfg.chain.id]?.name ?? 'Network'}. Not affiliated with Robinhood, Paxos, or OKX.`),
       h('button.link', { type: 'button', onclick: () => { scrollTo({ top: 0 }); document.querySelector<HTMLElement>('header .brand')?.focus({ preventScroll: true }) } }, 'Back to top')))
 }
 let refresh: (() => void) | undefined
@@ -280,7 +281,7 @@ function wallet() {
   }
   const money = on ? [
     h('section.card' + (token && !my().wallets.length ? '' : '.o3'), {}, h('h2', {}, 'Wallet'), cfg.auth.mode === 'dev' && h('p', {}, 'This is the local version with a simulated wallet. OKX is not used here. ', h('a', { href: 'http://localhost:8790' }, 'Open the OKX version')), h('p.dim', {}, `Network: ${net}. Linking a wallet only asks for a signature. No funds move.`), wl, h('div.row', { style: 'margin-top:12px' }, token ? btn(bridge?.addLabel ?? 'Link wallet', () => bridge?.add(), '.alt') : btn('Connect Wallet', () => openConnect(), '.alt'), exp)),
-    h('section.card', {}, h('h2', {}, 'Deposit USDG'), closed ? h('p', {}, 'The service has closed and no longer accepts deposits.') : [h('p.dim', {}, `Up to ${usd(max)} per deposit. Only deposit what you plan to use.`), field('From wallet', from), field('Amount ($)', dAmt), dep], h('div', { style: 'margin-top:12px' }, wait),
+    h('section.card', {}, h('h2', {}, 'Deposit USDG'), closed ? h('p', {}, 'The service has closed and no longer accepts deposits.') : [h('p.dim', {}, `Up to ${usd(max)} per deposit. Only deposit what you plan to use.`), cfg.notice.closesAt && h('p.dim', {}, `${cfg.app} is currently scheduled to run until ${endDate()}. `, h('a', { href: '/info' }, 'See the terms')), field('From wallet', from), field('Amount ($)', dAmt), dep], h('div', { style: 'margin-top:12px' }, wait),
       h('details', {}, h('summary', {}, 'Send manually or check a transaction'), h('p.dim', { style: 'margin-top:8px' }, `Send only USDG on ${net}, from a wallet linked above. Transfers straight from an exchange are not detected automatically.`), h('p.key', {}, cfg.chain.treasury), copy(cfg.chain.treasury, 'Copy deposit address'), h('div', { style: 'margin-top:12px' }, field('Transaction hash', hash)), check)),
     h('section.card', {}, h('h2', {}, 'Withdraw USDG'), h('p.dim', {}, 'The operator sends withdrawals by hand, so they are not instant. The amount is locked once requested.'), field('To wallet', to), field('Amount ($)', wAmt), h('div.row', { style: 'margin-bottom:12px' }, btn('Use full balance', () => { wAmt.value = String(my().balances.USD.available / 1e6) }, '.alt')), wd, h('div', { style: 'margin-top:12px' }, wds)),
   ] : h('section.card', {}, h('h2', {}, 'Deposit and withdraw'), h('p.dim', {}, 'Not enabled in this version.'))
