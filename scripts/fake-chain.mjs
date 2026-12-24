@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { keccak256, parseTransaction, recoverTransactionAddress } from 'viem'
 export const CHAIN = 31337, PORT = 8546, TOKEN = '0x00000000000000000000000000000000000fa4e5', TREASURY = '0x000000000000000000000000000000000000dea1'
+const COIN = '0x000000000000000000000000000000000000c011'
 const TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', FILE = '.wrangler/fake-chain.json'
 const hex = (n) => '0x' + BigInt(n).toString(16), pad = (a) => '0x' + a.slice(2).toLowerCase().padStart(64, '0'), low = (a) => String(a).toLowerCase()
 // One block per second, tied to the clock, so block numbers keep advancing while it is off.
@@ -20,7 +21,9 @@ export function startChain() {
   const M = {
     eth_chainId: () => hex(CHAIN), eth_blockNumber: () => hex(head()),
     eth_getTransactionCount: ([a]) => hex(s.nonce[low(a)] ?? 0), eth_getBalance: ([a]) => hex(s.eth[low(a)] ?? 0),
-    eth_call: ([c]) => hex(s.usdg['0x' + low(c.data).slice(-40)] ?? 0),
+    // One fake coin for testing /admin locally: 0x00…c011, ticker TEST.
+    eth_getCode: ([a]) => low(a) === COIN ? '0x01' : '0x',
+    eth_call: ([c]) => low(c.to) === COIN ? '0x' + (32).toString(16).padStart(64, '0') + (4).toString(16).padStart(64, '0') + Buffer.from('TEST').toString('hex').padEnd(64, '0') : hex(s.usdg['0x' + low(c.data).slice(-40)] ?? 0),
     eth_getTransactionReceipt: ([h]) => { const t = s.txs.find((x) => x.tx === low(h)); return t ? { status: t.ok ? '0x1' : '0x0', blockNumber: hex(t.block), logs: t.ok ? [log(t)] : [] } : null },
     eth_getLogs: ([f]) => s.txs.filter((t) => t.ok && t.block >= Number(f.fromBlock) && t.block <= Number(f.toBlock) && (!f.topics?.[2] || f.topics[2].includes(pad(t.to)))).map(log),
     async eth_sendRawTransaction([raw]) {

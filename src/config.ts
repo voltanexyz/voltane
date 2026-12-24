@@ -4,7 +4,7 @@ export interface Env {
   MAX_USERS?: string; DAILY_REQUESTS?: string; GLOBAL_DAILY_TOKENS?: string; POSITIONS?: string; FAUCET_USD?: string
   POS_MAX_USER_USD?: string; POS_MAX_TOTAL_USD?: string; DEPOSIT_MAX_USD?: string
   CHAIN_ID?: string; RPC_URL?: string; RPC_BACKUP?: string; TOKEN_ADDRESS?: string; TREASURY?: string; CONFIRMATIONS?: string; LOOP_XPUB?: string
-  COIN_ADDRESS?: string; SOCIAL_X?: string; SOCIAL_GITHUB?: string
+  COIN_ADDRESS?: string; COIN_TICKER?: string; ADMIN_WALLET?: string; SOCIAL_X?: string; SOCIAL_GITHUB?: string
   PRIVY_APP_ID?: string; UPSTREAM_BASE_URL?: string
   FALLBACK_BASE_URL?: string; FALLBACK_MODELS?: string
   // secrets
@@ -23,6 +23,12 @@ export const engineConfig = (e: Env): EngineConfig => ({
   globalDailyTokens: Number(e.GLOBAL_DAILY_TOKENS ?? 5_000_000), positions: e.POSITIONS === 'on',
   faucet: isMainnet(e) ? 0 : usd(e.FAUCET_USD, 0), posMaxUser: usd(e.POS_MAX_USER_USD, 1), posMaxTotal: usd(e.POS_MAX_TOTAL_USD, 10),
 })
+
+/** The coin as everyone may see it. The ticker stays out of every response until an address is published. */
+export function publicCoin(e: Env, stored?: string): { address: string; ticker: string | null } | null {
+  const address = stored ?? e.COIN_ADDRESS ?? ''
+  return /^0x[0-9a-fA-F]{40}$/.test(address) ? { address, ticker: /^[A-Z0-9]{1,10}$/.test(e.COIN_TICKER ?? '') ? e.COIN_TICKER! : null } : null
+}
 
 /** What is still missing. Mainnet rejects every action until this list is empty. */
 export function missing(e: Env): string[] {

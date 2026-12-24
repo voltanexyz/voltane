@@ -2,8 +2,10 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import type { Bridge, Wal } from './bridge.ts'
 type Rpc = (method: string, params: unknown[]) => Promise<any>
-export function start(user: string, rpc: Rpc, changed: () => void): Bridge {
+export function start(user: string, rpc: Rpc, changed: () => void, owner = false): Bridge {
   const slot = `test-wallet:${user}`, keys: `0x${string}`[] = JSON.parse(localStorage.getItem(slot) ?? '[]')
+  // The first account of every local Ethereum tool. Public knowledge, so it is only ever the owner of the local version.
+  if (owner && !keys.length) { keys.push('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'); localStorage.setItem(slot, JSON.stringify(keys)) }
   const wal = (k: `0x${string}`): Wal => {
     const a = privateKeyToAccount(k)
     return {

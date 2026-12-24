@@ -72,6 +72,15 @@ export async function balances(e: Env, address: string) {
   const [token, eth] = await Promise.all([rpc<string>(e, 'eth_call', [{ to: e.TOKEN_ADDRESS, data: '0x70a08231' + pad(address).slice(2) }, 'latest']), rpc<string>(e, 'eth_getBalance', [address, 'latest'])])
   return { usdg: Number(BigInt(token)), ethWei: BigInt(eth).toString() }
 }
+/** Checks that a contract exists at this address and reads its ticker. The ticker is outside text, so only plain characters pass. */
+export async function coinInfo(e: Env, address: string): Promise<{ symbol: string | null }> {
+  if (!e.RPC_URL) fail('disabled', 'No blockchain network is set up', 403)
+  if ((await rpc<string>(e, 'eth_getCode', [address, 'latest'])).length <= 2) fail('no_contract', 'There is no contract at this address on this network')
+  const raw = await rpc<string>(e, 'eth_call', [{ to: address, data: '0x95d89b41' }, 'latest']).catch(() => '0x'), h = raw.slice(2)
+  const len = h.length >= 192 ? Number('0x' + h.slice(64, 128)) : 0, part = len ? h.slice(128, 128 + Math.min(len, 32) * 2) : ''
+  const symbol = (part.match(/../g) ?? []).map((x) => String.fromCharCode(parseInt(x, 16))).join('')
+  return { symbol: /^[\w$.-]{1,20}$/.test(symbol) ? symbol : null }
+}
 /** Derives Loop addresses from the PUBLIC key only: the server never holds a private key. */
 export function loopAddress(xpub: string, id: number): string {
   const k = HDKey.fromExtendedKey(xpub).deriveChild(0).deriveChild(id).publicKey!

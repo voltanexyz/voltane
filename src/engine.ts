@@ -565,6 +565,9 @@ export class Engine {
       unmatched: this.sql.all(`SELECT * FROM onchain WHERE target='unmatched' ORDER BY ts`),
     }
   }
+  coin(): string | undefined { return this.meta('coin') }
+  /** Empty = no coin shown. */
+  setCoin(address: string) { this.setMeta('coin', address); return { address } }
   pause(on: boolean) { this.setMeta('paused', on ? '1' : '0'); return { paused: on } }
   testVault(amount: unknown) {
     if (!this.cfg.faucet) fail('disabled', 'Testnet only', 403)

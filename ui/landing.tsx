@@ -13,7 +13,7 @@ function CopyButton({ text, label, className }: { text: string; label: string; c
   return <button type="button" className={className} aria-label={label} onClick={() => copyText(text).then(() => set('Copied'), () => set('Copy failed')).then(() => setTimeout(() => set(''), 1500))}><span role="status">{s || 'Copy'}</span></button>
 }
 /** Coin contract address. Before launch it clearly says there is none, so fake CAs are easy to spot. */
-const Contract = ({ ca }: { ca: string | null }) => <div className="ca"><b>CA</b>{ca ? <><code title={ca}>{ca}</code><CopyButton text={ca} label="Copy CA" /></> : <span>Coin not launched yet</span>}</div>
+const Contract = ({ ca, ticker }: { ca: string | null; ticker: string | null }) => <div className="ca"><b>CA</b>{ca ? ticker && <strong>${ticker}</strong> : <strong aria-label="Ticker hidden until launch">$****</strong>}{ca ? <><code title={ca}>{ca}</code><CopyButton text={ca} label="Copy CA" /></> : <span>Coin not launched yet</span>}</div>
 
 function Bet({ m }: { m: any }) {
   const [at, setAt] = useState(75), exit = m.floor + ((m.list - m.floor) * at) / 100, p = ((exit - m.mark) * 5) / 1e6
@@ -43,7 +43,7 @@ function Landing({ cfg, markets, history, action, busy, onLogin }: LandingProps)
           <h1>Intelligence,<br />yours to trade.</h1>
           <p className="lead">{new Intl.ListFormat('en').format(markets.map((x) => x.maker))} tokens, by the million. Use what you need in chat or through your agent. Sell, rent out, or lend what remains.</p>
           <button type="button" className="go" disabled={busy} onClick={onLogin}>{action}</button>
-          <Contract ca={cfg.notice.coin} />
+          <Contract ca={cfg.notice.coin} ticker={cfg.notice.ticker} />
           <p className="fine">{cfg.notice.text}</p>
         </div>
         <Dispenser grades={markets} selected={sel} onSelect={setSel} max={Math.min(20, cfg.limits.suggestedMaxDepositUsd)} />

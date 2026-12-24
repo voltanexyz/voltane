@@ -13,6 +13,8 @@
 /balance/ /balance 301
 /info / 200
 /info/ /info 301
+/admin / 200
+/admin/ /admin 301
 /login / 200
 /login/ /login 301
 /prices / 200

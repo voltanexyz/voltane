@@ -97,13 +97,15 @@ function who() {
   if (document.querySelector('#acct:popover-open')) return
   if (!me) return void $('who').replaceChildren(h('button.connect', { type: 'button', onclick: () => openConnect() }, 'Connect Wallet'))
   const a: string | undefined = bridge?.wallets?.[0]?.address ?? me.wallets?.[0]?.address, pop = h('div', { id: 'acct', popover: 'auto' }, h('p', {}, h('small.dim', {}, a ? 'Connected wallet' : (cfg.env === 'mainnet' ? 'Account' : 'Test account')), h('br'), h('b', {}, a ? short(a) : 'No wallet')),
-    a && h('button', { type: 'button', onclick: async () => { try { await copyText(a); toast('Address copied') } catch { toast('Copy failed', true) } pop.hidePopover() } }, 'Copy address'), h('a', { href: '/balance', onclick: () => pop.hidePopover() }, 'Deposit and withdraw'), h('button', { type: 'button', onclick: () => { pop.hidePopover(); leave() } }, 'Sign out'))
+    a && h('button', { type: 'button', onclick: async () => { try { await copyText(a); toast('Address copied') } catch { toast('Copy failed', true) } pop.hidePopover() } }, 'Copy address'), h('a', { href: '/balance', onclick: () => pop.hidePopover() }, 'Deposit and withdraw'), me.owner && h('a', { href: '/admin', onclick: () => pop.hidePopover() }, 'Admin'), h('button', { type: 'button', onclick: () => { pop.hidePopover(); leave() } }, 'Sign out'))
   const b = h('button.acct', { type: 'button', 'aria-label': 'Account', 'aria-haspopup': 'true', onclick: () => { const r = b.getBoundingClientRect(); pop.style.top = `${r.bottom + 8}px`; pop.style.left = `${Math.max(12, r.right - 240)}px` } }, h('b.num', {}, usd(me.balances.USD.available)), h('span', {}, a ? short(a) : (cfg.env === 'mainnet' ? 'Account' : 'Test account'))); b.setAttribute('popovertarget', 'acct')
   $('who').replaceChildren(b, pop)
 }
+/** Stays censored until the coin address is published. */
+const ticker = () => !cfg.notice.coin ? h('strong', { 'aria-label': 'Ticker hidden until launch' }, '$****') : cfg.notice.ticker && h('strong', {}, `$${cfg.notice.ticker}`)
 function contract() {
   const ca: string | null = cfg.notice.coin
-  return h('div.ca', {}, h('b', {}, 'CA'), ca ? h('code', { title: ca }, `${ca.slice(0, 8)}…${ca.slice(-6)}`) : h('span', {}, 'Coin not launched yet'),
+  return h('div.ca', {}, h('b', {}, 'CA'), ticker(), ca ? h('code', { title: ca }, `${ca.slice(0, 8)}…${ca.slice(-6)}`) : h('span', {}, 'Coin not launched yet'),
     ca && h('button', { type: 'button', 'aria-label': 'Copy CA', onclick: async () => { try { await copyText(ca); toast('CA copied') } catch { toast('Copy failed', true) } } }, 'Copy'))
 }
 function foot() {
@@ -240,7 +242,7 @@ function wallet() {
   const onchain: Record<string, J> = {}
   /** Refills the options without changing the current selection. */
   const fill = (s: any, list: string[], none: string) => { const v = s.value; s.replaceChildren(...(list.length ? list.map((a) => h('option', { value: a }, short(a))) : [h('option', { value: '' }, none)])); if (list.includes(v)) s.value = v; s.disabled = !list.length }
-  const link = (w: Wal, b: HTMLButtonElement) => act(b, async () => { const n = await api('POST', '/api/wallets/nonce'); await api('POST', '/api/wallets/link', { address: w.address, nonce: n.nonce, signature: await w.sign(n.message) }) }, 'Wallet linked to your account')
+  const link = (w: Wal, b: HTMLButtonElement) => act(b, () => linkWal(w), 'Wallet linked to your account')
   const drawWallets = () => {
     const ln = linked(), my = mine(), all = [...new Set([...ln, ...my.map((w) => w.address)])]
     wl.replaceChildren(all.length ? table(['Wallet', 'USDG', 'ETH (gas)', ''], all.map((a) => { const w = my.find((x) => x.address === a), o = onchain[a]
@@ -292,7 +294,7 @@ function info(): Kid[] {
   return [head('Info and transparency', 'Read this before you deposit or buy the coin.'), h('div.two', {}, h('div.stack', {},
     sec('How long this service runs', p(end ? `Closes permanently on ${new Date(end).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' })}, your local time.` : 'This is a test version. Balances here have no cash value.'),
       p('At closing, all orders and positions are settled, AI credits are bought back at the buyback price, and withdrawals are created to your linked wallet. Withdraw before that date if you can.')),
-    sec('Coin', p(end ? 'The coin linked to this app has no use after the service closes. It is not a share, not a claim on the treasury, and does not promise any profit.' : 'There is no coin for this test version yet.'), addr(cfg.notice.coin, end ? 'The coin address has not been announced. Ignore any coin that claims to be ours.' : '')),
+    sec('Coin', h('p', {}, 'Ticker: ', ticker()), p(end || cfg.notice.coin ? 'The coin linked to this app has no use after the service closes. It is not a share, not a claim on the treasury, and does not promise any profit.' : 'There is no coin for this test version yet.'), addr(cfg.notice.coin, end ? 'The coin address has not been announced. Ignore any coin that claims to be ours.' : '')),
     sec('Chat privacy', p(cfg.notice.privacy), p('Never send passwords, seed phrases, private keys, or personal data in chat.')),
     sec('Risks', p('The operator holds funds in the treasury and sends withdrawals by hand. You have to trust the operator for this.'), p('There has been no outside security audit.'), p(`The suggested limit is ${max} per deposit. Do not deposit money you cannot afford to lose.`))),
     h('div.stack', {},
@@ -300,7 +302,40 @@ function info(): Kid[] {
       sec('Usage limits', h('div.quote', {}, line('Accounts', String(cfg.limits.users)), line('AI requests per account', `${cfg.limits.requestsPerDay} per day`), line('Chat reply length', `${tok(cfg.limits.maxTokens)} tokens`))),
       sec('Not an official product', p('This app is built independently. It is not made, backed, or endorsed by Robinhood, Paxos, OKX, or the makers of the AI models.'))))]
 }
-const PAGES: Record<string, [string, () => Kid[]]> = { chat: ['Chat', chat], market: ['Market', market], lend: ['Rent & lend', lend], positions: ['Long / short', positions], loop: ['Loop', loops], balance: ['Balance', wallet], info: ['Info', info] }
+const linkWal = async (w: Wal) => { const n = await api('POST', '/api/wallets/nonce'); await api('POST', '/api/wallets/link', { address: w.address, nonce: n.nonce, signature: await w.sign(n.message) }) }
+/** Owner only. The server checks every request; hiding the form here is just for clarity. */
+function admin(): Kid[] {
+  const box = h('section.card'), top = head('Admin', 'Publish the coin address on the site.')
+  let state = ''
+  const draw = () => {
+    if (!token) return box.replaceChildren(h('h2', {}, 'Owner wallet only'), h('p.dim', {}, 'Connect the owner wallet to open this page.'), btn('Connect Wallet', () => openConnect()))
+    const linked = me.wallets.map((w: J) => w.address), free = (bridge?.wallets ?? []).filter((w) => !linked.includes(w.address))
+    if (!me.owner) return box.replaceChildren(h('h2', {}, 'Owner wallet only'), h('p.dim', {}, 'This account cannot open the admin page.'), h('div.stack', {}, free.map((w) => btn(`Verify ${short(w.address)}`, (b) => act(b, () => linkWal(w), 'Wallet verified')))))
+    const now = cfg.notice.coin, inp = h('input', { placeholder: '0x…', autocomplete: 'off', spellcheck: false, maxLength: 42 }), out = h('div', { 'aria-live': 'polite' })
+    const sign = async (n: J) => {
+      const signers = bridge?.wallets ?? []; let err: any
+      for (const w of signers.filter((x) => linked.includes(x.address))) try { const signature = await w.sign(n.message); await api('POST', '/api/owner/coin', { nonce: n.nonce, signature }); return } catch (e) { err = e; break }
+      throw err ?? new Error('Select the owner wallet in OKX first')
+    }
+    const send = (b: HTMLButtonElement, address: string, done: string) => act(b, async () => { await sign(await api('POST', '/api/owner/coin/check', { address })); await reloadCoin() }, done)
+    const check = btn('Check address', (b) => act(b, async () => {
+      const n = await api('POST', '/api/owner/coin/check', { address: inp.value.trim() }), same = n.symbol === n.ticker
+      out.replaceChildren(h('div.quote', {}, line('Address', short(n.address)), line('Ticker on the contract', n.symbol ? `$${n.symbol}` : 'Could not be read'), line('Ticker on the site', n.ticker ? `$${n.ticker}` : 'Not set')),
+        !same ? h('p.down', { role: 'alert' }, 'The two tickers do not match. Make sure this is really your coin.') : '',
+        btn('Publish to everyone', (x) => send(x, n.address, 'The coin address is live'), '.wide'))
+    }), '.alt.wide')
+    inp.oninput = () => out.replaceChildren()
+    box.replaceChildren(...[h('h2', {}, 'Coin address'), h('p.dim', {}, now ? 'Live on the site now:' : 'Nothing is published. Visitors see $**** until you publish the address.'), now && h('p.key', {}, now),
+      field(now ? 'Replace with' : 'Contract address', inp), check, out, now && h('div', { style: 'margin-top:16px' }, btn('Remove from the site', (b) => confirm('Hide the coin address and ticker from everyone?') && send(b, '', 'The coin address is hidden'), '.alt'))].filter(Boolean) as any[])
+  }
+  // Redraw only when something changed, so a background refresh does not wipe the form.
+  refresh = () => { const s = JSON.stringify([!!token, me?.owner, cfg.notice.coin, me?.wallets?.length, bridge?.wallets?.map((w) => w.address)]); if (s !== state) { state = s; draw() } }
+  return [top, h('div.two', {}, h('div.stack', {}, box))]
+}
+/** Applies a newly published coin without a reload. */
+function setCoin(c: J) { if (c === undefined || (c?.address ?? null) === cfg.notice.coin) return; cfg.notice.coin = c?.address ?? null; cfg.notice.ticker = c?.ticker ?? null; foot(); drawLand(); if (page() === 'info') go(); else if (page() === 'admin') refresh?.() }
+const reloadCoin = async () => { const n = (await get('/api/config')).notice; setCoin(n.coin ? { address: n.coin, ticker: n.ticker } : null) }
+const PAGES: Record<string, [string, () => Kid[]]> = { chat: ['Chat', chat], market: ['Market', market], lend: ['Rent & lend', lend], positions: ['Long / short', positions], loop: ['Loop', loops], balance: ['Balance', wallet], info: ['Info', info], admin: ['Admin', admin] }
 
 let authError = '', busy = false, step = '', failed = ''
 const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
@@ -330,7 +365,7 @@ function drawConnect() {
 function devForm() {
   const n = h('input', { value: 'tester', maxLength: 30, autocomplete: 'username' })
   return h('form', { onsubmit: async (e: any) => { e.preventDefault(); failed = ''
-    try { token = (await api('POST', '/api/auth/dev', { name: n.value })).token; sessionStorage.setItem('t', token); me = await get('/api/me'); await devWallet(); if (cfg.features.faucet && !me.faucetNextAt) { await api('POST', '/api/faucet', {}); me = await get('/api/me') } dlg.close(); go() } catch (x: any) { failed = x.message; drawConnect() } } },
+    try { token = (await api('POST', '/api/auth/dev', { name: n.value })).token; sessionStorage.setItem('t', token); me = await get('/api/me'); await devWallet(n.value.trim() === 'owner'); if (cfg.features.faucet && !me.faucetNextAt) { await api('POST', '/api/faucet', {}); me = await get('/api/me') } dlg.close(); go() } catch (x: any) { failed = x.message; drawConnect() } } },
     field('Local version: use any name', n), h('button.wide', { type: 'submit' }, 'Sign in'))
 }
 async function okxLogin() {
@@ -355,7 +390,7 @@ function bridgeChanged() {
   if (!bridge!.authed && token) { token = ''; me = null; go() } else if (token) refresh?.()
   if (dlg.open) drawConnect()
 }
-async function devWallet() { const p = '/dev-wallet.js'; bridge = (await import(p)).start(me.id, async (method: string, params: unknown[]) => (await api('POST', '/api/dev/rpc', { method, params })).result, bridgeChanged) }
+async function devWallet(owner = false) { const p = '/dev-wallet.js'; bridge = (await import(p)).start(me.id, async (method: string, params: unknown[]) => (await api('POST', '/api/dev/rpc', { method, params })).result, bridgeChanged, owner) }
 
 // ---------- landing page (React, loaded only when needed) ----------
 let landEl: HTMLElement | undefined, landDraw: ((p: J) => void) | undefined, landHist: J = {}
@@ -388,7 +423,7 @@ function go() {
   const land = atLand(); $('main').className = land ? 'landing' : ''; $('strip').hidden = land
   clearInterval(timer); refresh = undefined; depsChanged = undefined
   const k = Object.hasOwn(PAGES, page()) ? page() : 'chat'
-  $('nav').replaceChildren(...Object.entries(PAGES).filter(([id]) => id !== 'positions' || cfg.features.positions).map(([id, [l]]) => h('a', { href: `/${id}`, ...(id === k && !land ? { 'aria-current': 'page' } : {}) }, l)), h('div.social.inmenu', {}, social()))
+  $('nav').replaceChildren(...Object.entries(PAGES).filter(([id]) => id !== 'admin' && (id !== 'positions' || cfg.features.positions)).map(([id, [l]]) => h('a', { href: `/${id}`, ...(id === k && !land ? { 'aria-current': 'page' } : {}) }, l)), h('div.social.inmenu', {}, social()))
   who()
   if (land && landEl?.parentNode === $('main')) return drawLand() // do not remount, the animation would replay
   $('main').replaceChildren(...((land ? [landing()] : PAGES[k][1]()).flat(9) as any[]))
@@ -398,7 +433,7 @@ function go() {
 let wsTry = 0
 function socket() {
   const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`)
-  w.onmessage = (e) => { markets = JSON.parse(e.data).data; strip(); wsTry = 0; if (page() === 'market' && token && !document.hidden) refresh?.() }
+  w.onmessage = (e) => { const d = JSON.parse(e.data); markets = d.data; strip(); setCoin(d.coin); wsTry = 0; if (page() === 'market' && token && !document.hidden) refresh?.() }
   w.onclose = () => setTimeout(socket, Math.min(60_000, 3_000 * 2 ** wsTry++) * (0.7 + Math.random() * 0.6))
 }
 try {

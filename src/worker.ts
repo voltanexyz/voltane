@@ -1,6 +1,7 @@
+import { getAddress, isAddress } from 'viem'
 import { devToken, requireAdmin, subject } from './auth.ts'
-import { balances, chainReady, rpc, transfersIn } from './chain.ts'
-import { closeAt, engineConfig, missing, type Env } from './config.ts'
+import { balances, chainReady, coinInfo, rpc, transfersIn } from './chain.ts'
+import { closeAt, engineConfig, missing, publicCoin, type Env } from './config.ts'
 import type { Op, Result } from './durable.ts'
 import { MODELS, modelById } from './models.ts'
 import { loadServerKey, openRequest, SCHEME, sealResponse, type ServerKey } from './seal.ts'
@@ -21,8 +22,8 @@ async function body(req: Request): Promise<any> {
 }
 const num = (s: string) => { const n = Number(s); return Number.isSafeInteger(n) && n > 0 ? n : fail('not_found', 'Not found', 404) }
 
-function publicConfig(e: Env, key: ServerKey) {
-  const c = engineConfig(e), end = closeAt(e)
+function publicConfig(e: Env, key: ServerKey, stored?: string) {
+  const c = engineConfig(e), end = closeAt(e), coin = publicCoin(e, stored)
   return {
     app: e.APP_NAME, env: e.ENV, ready: missing(e).length === 0,
     auth: { mode: e.ENV === 'local' ? 'dev' : 'privy', privyAppId: e.PRIVY_APP_ID ?? null },
@@ -34,7 +35,7 @@ function publicConfig(e: Env, key: ServerKey) {
     models: MODELS.map(({ id, name, maker, list, floor }) => ({ id, name, maker, list, floor })),
     // The frontend must show this to everyone, including prospective coin buyers.
     notice: {
-      closesAt: end ? new Date(end).toISOString() : null, coin: /^0x[0-9a-fA-F]{40}$/.test(e.COIN_ADDRESS ?? '') ? e.COIN_ADDRESS : null,
+      closesAt: end ? new Date(end).toISOString() : null, coin: coin?.address ?? null, ticker: coin?.ticker ?? null,
       text: end ? `This service is temporary and closes permanently on ${new Date(end).toUTCString()}. After that, all credits are bought back at the floor price and balances are returned. Any related coin has no use after that date.` : 'Test version. Balances have no cash value.',
       privacy: 'Messages are encrypted from your device to this server. The server opens them in memory to pass them to the AI provider and does not store them. The server and the AI provider can technically process them.',
     },
@@ -55,7 +56,7 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
   if (admin) return ok(await adminRoute(k, req, e, call, need))
 
   const key = await (sealKey ??= loadServerKey(e.SEAL_PRIVATE_JWK!).catch((x) => { sealKey = undefined; throw x }))
-  if (k === 'GET /api/config') return ok(publicConfig(e, key))
+  if (k === 'GET /api/config') return ok(publicConfig(e, key, await call('coin')))
   if (k === 'GET /api/markets') return ok(await call('markets'))
   if (k === 'GET /api/history') return ok(await call('history'))
   if (k === 'GET /api/ws') { if (req.headers.get('upgrade') !== 'websocket') fail('invalid', 'WebSocket required', 426); return stub.fetch(req) }
@@ -97,9 +98,13 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
   if (idem && !/^[\w-]{8,80}$/.test(idem)) fail('invalid', 'Invalid Idempotency-Key')
   const once = async (op: Op, ...args: unknown[]) => { const r = await stub.call(op, args, idem ? `${me}:${op}:${idem}` : undefined); return ok(r.ok ? r.data : fail(r.code, r.message, r.status)) }
   const seg = p.split('/').slice(2) // after /api
+  // The owner is whoever linked the owner wallet, which already took a signature from it.
+  const boss = /^0x[0-9a-fA-F]{40}$/.test(e.ADMIN_WALLET ?? '') ? e.ADMIN_WALLET!.toLowerCase() : null
+  const owns = (m: any) => !!boss && m.wallets.some((w: any) => w.address === boss)
+  if (p.startsWith('/api/owner/') && !owns(await call('me', me))) fail('forbidden', 'Only the owner wallet can do this', 403)
 
   switch (k) {
-    case 'GET /api/me': return ok(await call('me', me))
+    case 'GET /api/me': { const m = await call('me', me); return ok({ ...m, owner: owns(m) }) }
     case 'GET /api/activity': return ok(await call('activity', me))
     case 'POST /api/faucet': return once('faucet', me)
     case 'GET /api/orders': return ok(await call('orders', me))
@@ -145,9 +150,31 @@ async function route(req: Request, e: Env, ctx: ExecutionContext): Promise<Respo
       const b = await body(req), address = text(b.address, 'address', 42), signature = text(b.signature, 'signature', 200)
       // Deposits from the treasury to itself never credit anyone, so it must not act as a user wallet.
       if (address.toLowerCase() === e.TREASURY?.toLowerCase()) fail('treasury_wallet', 'This is the treasury wallet. Link a different wallet', 409)
-      const message = await call('takeNonce', me, text(b.nonce, 'nonce', 64))
+      const message: string = await call('takeNonce', me, text(b.nonce, 'nonce', 64))
+      if (!message.startsWith(`${e.APP_NAME}: link this wallet`)) fail('bad_nonce', 'The request expired, try again')
       if (!(await stub.verify(address, message, signature))) fail('bad_signature', 'The signature does not match')
       return ok(await call('linkWallet', me, address.toLowerCase()))
+    }
+    // Publishing the coin address takes a fresh signature over that exact address, so a stolen session is not enough.
+    case 'POST /api/owner/coin/check': {
+      const raw = (await body(req)).address, off = raw === ''
+      let address = '', symbol: string | null = null
+      if (!off) {
+        const t = text(raw, 'address', 42)
+        if (!isAddress(t, { strict: t !== t.toLowerCase() })) fail('invalid', 'This is not a valid address. Copy it again from the explorer')
+        address = getAddress(t)
+        if ([e.TREASURY, e.TOKEN_ADDRESS, boss].some((x) => x?.toLowerCase() === t.toLowerCase())) fail('wrong_address', 'This is the treasury, USDG, or owner address, not the coin')
+        symbol = (await coinInfo(e, address)).symbol
+      }
+      const nonce = randomHex(16), what = off ? 'remove the coin address' : 'publish the coin address'
+      const n = await call('nonce', me, nonce, `${e.APP_NAME}: ${what}.\n\nCoin: ${off ? 'none' : address}\n\nThis is not a transaction and does not move any funds.\nSite: ${url.host}\nNetwork: ${e.CHAIN_ID}\nAccount: ${me}\nNonce: ${nonce}`)
+      return ok({ ...n, address, symbol, ticker: e.COIN_TICKER ?? null })
+    }
+    case 'POST /api/owner/coin': {
+      const b = await body(req), signature = text(b.signature, 'signature', 200), message: string = await call('takeNonce', me, text(b.nonce, 'nonce', 64))
+      const coin = /^Coin: (none|0x[0-9a-fA-F]{40})$/m.exec(message)?.[1] ?? fail('bad_nonce', 'The request expired, try again')
+      if (!(await stub.verify(boss!, message, signature))) fail('bad_signature', 'The signature is not from the owner wallet')
+      return ok(await call('setCoin', coin === 'none' ? '' : coin))
     }
     // Bridge to the simulated chain. Only exists on a local machine.
     case 'POST /api/dev/rpc': {
