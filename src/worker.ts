@@ -33,10 +33,10 @@ function publicConfig(e: Env, key: ServerKey, stored?: string, links?: string) {
     seal: { kid: key.kid, publicKey: key.publicKey, scheme: SCHEME },
     social: publicSocial(e, links),
     models: MODELS.map(({ id, name, maker, list, floor }) => ({ id, name, maker, list, floor })),
-    // The date is shown on /info and on the deposit form. The landing page links to /info.
+    // The terms are on /info, linked from the deposit form and the landing FAQ.
     notice: {
-      closesAt: end ? new Date(end).toISOString() : null, coin: coin?.address ?? null, ticker: coin?.ticker ?? null,
-      text: end ? `This service is temporary and closes permanently on ${new Date(end).toUTCString()}. After that, all credits are bought back at the floor price and balances are returned. Any related coin has no use after that date.` : 'Test version. Balances have no cash value.',
+      limited: end > 0, closed: end > 0 && Date.now() >= end, coin: coin?.address ?? null, ticker: coin?.ticker ?? null,
+      text: end ? 'This service is a limited run, and the closing date is not final. It could close within days of launch, or be extended. At closing, all credits are bought back at the floor price and balances are returned. Any related coin has no use after that.' : 'Test version. Balances have no cash value.',
       privacy: 'Messages are encrypted from your device to this server. The server opens them in memory to pass them to the AI provider and does not store them. The server and the AI provider can technically process them.',
     },
   }

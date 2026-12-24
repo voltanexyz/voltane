@@ -32,4 +32,4 @@
 .board thead,.left thead{display:none}.board tr{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:18px 0;border-top:1px solid var(--line)}.board tbody tr:first-child,.left tbody tr:first-child{border-top:2px solid var(--ink)}.board tbody td,.left tbody td{border:0!important;padding:0}.board td:nth-child(3){grid-column:1/-1;padding-block:12px 4px}.board td:nth-child(n+4){font-size:15px}.board td:last-child{text-align:right}.board td:nth-child(4)::before,.board td:last-child::before{content:"24h ";color:var(--dim)}
 .left tr{display:grid;gap:6px;padding:20px 0;border-top:1px solid var(--line)}.left td[data-l]::before{content:attr(data-l);display:block;font-size:14px;color:var(--dim)}}
 .lcd{color:var(--ink)}.code .go,.code .go:hover{background:var(--mist);border-color:var(--mist);color:var(--deep)}
-.fill .fine a,.faq p a,.card p.dim a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.faq p a,.card p.dim a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}

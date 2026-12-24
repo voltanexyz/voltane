@@ -72,9 +72,8 @@ function chart(m: J) {
   return h('div.chart', {}, s, h('p', {}, h('span', {}, `Buyback ${price(m.floor)}`), h('span', {}, `Issue ${price(m.list)}`)))
 }
 const table = (head: string[], rows: Kid[][], none: string | Node) => rows.length ? h('div.scroll', {}, h('table', {}, h('thead', {}, h('tr', {}, head.map((x) => h('th', {}, x)))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c))))))) : typeof none === 'string' ? h('p.dim', { style: 'margin:0' }, none) : none
-/** Test versions say so on every page. The closing date is shown where people pay: the deposit form and /info. The landing page links there. */
-const notice = () => cfg.notice.closesAt ? '' : h('p.notice', {}, cfg.notice.text)
-const endDate = () => new Date(cfg.notice.closesAt).toLocaleDateString('en-US', { dateStyle: 'long' })
+/** Test versions say so on every page. The terms, including that the run is limited, are on /info, linked from the deposit form and the landing FAQ. */
+const notice = () => cfg.notice.limited ? '' : h('p.notice', {}, cfg.notice.text)
 const small = () => matchMedia('(max-width:860px)').matches
 const head = (t: string, s: string) => h('div.head', {}, h('div', {}, h('h1', {}, t), h('p.dim', {}, s)), notice())
 const line = (a: string, b: Kid) => h('div', {}, h('span', {}, a), h('b', {}, b))
@@ -117,7 +116,7 @@ function foot() {
     col('Product', [to('Chat', 'chat'), to('Market', 'market'), to('Rent & lend', 'lend'), cfg.features.positions && to('Long / short', 'positions')]),
     col('Wallet', [to('Deposit and withdraw', 'balance'), to('Loop for agents', 'loop'), ex('Treasury', cfg.chain.treasury), ex('USDG contract', cfg.chain.usdg)]),
     col('Learn', [to('Prices', 'prices'), to('How it works', 'how'), to('FAQ', 'faq'), to('Info and risks', 'info')])),
-    h('div.fb', {}, h('p', {}, `© ${new Date().getFullYear()} ${cfg.app}.${cfg.notice.closesAt ? '' : ' ' + cfg.notice.text}`), h('p', {}, `${NET[cfg.chain.id]?.name ?? 'Network'}. Not affiliated with Robinhood, Paxos, or OKX.`),
+    h('div.fb', {}, h('p', {}, `© ${new Date().getFullYear()} ${cfg.app}.${cfg.notice.limited ? '' : ' ' + cfg.notice.text}`), h('p', {}, `${NET[cfg.chain.id]?.name ?? 'Network'}. Not affiliated with Robinhood, Paxos, or OKX.`),
       h('button.link', { type: 'button', onclick: () => { scrollTo({ top: 0 }); document.querySelector<HTMLElement>('header .brand')?.focus({ preventScroll: true }) } }, 'Back to top')))
 }
 let refresh: (() => void) | undefined
@@ -237,7 +236,7 @@ const STATUS: J = { pending: 'Processing', paid: 'Sent', rejected: 'Rejected, ba
 
 function wallet() {
   const bal = h('section.card'), actv = h('section.card.history.o4'), fau = h('section.card.o4'), wl = h('div'), wait = h('div', { 'aria-live': 'polite' }), wds = h('div')
-  const on = cfg.features.deposits, closed = cfg.notice.closesAt && Date.parse(cfg.notice.closesAt) < Date.now(), net = NET[cfg.chain.id]?.name ?? `Network ${cfg.chain.id}`, max = cfg.limits.suggestedMaxDepositUsd * 1e6
+  const on = cfg.features.deposits, closed = cfg.notice.closed, net = NET[cfg.chain.id]?.name ?? `Network ${cfg.chain.id}`, max = cfg.limits.suggestedMaxDepositUsd * 1e6
   const from = h('select'), dAmt = numIn('1', '0.01'), to = h('select'), wAmt = numIn('1', '0.01'), hash = h('input', { placeholder: '0x…', autocomplete: 'off', spellcheck: false })
   const first = token ? 'Link a wallet first' : 'Connect your wallet first', linked = () => (my().wallets as J[]).map((w) => w.address as string), mine = (): Wal[] => token ? bridge?.wallets ?? [] : []
   const onchain: Record<string, J> = {}
@@ -281,7 +280,7 @@ function wallet() {
   }
   const money = on ? [
     h('section.card' + (token && !my().wallets.length ? '' : '.o3'), {}, h('h2', {}, 'Wallet'), cfg.auth.mode === 'dev' && h('p', {}, 'This is the local version with a simulated wallet. OKX is not used here. ', h('a', { href: 'http://localhost:8790' }, 'Open the OKX version')), h('p.dim', {}, `Network: ${net}. Linking a wallet only asks for a signature. No funds move.`), wl, h('div.row', { style: 'margin-top:12px' }, token ? btn(bridge?.addLabel ?? 'Link wallet', () => bridge?.add(), '.alt') : btn('Connect Wallet', () => openConnect(), '.alt'), exp)),
-    h('section.card', {}, h('h2', {}, 'Deposit USDG'), closed ? h('p', {}, 'The service has closed and no longer accepts deposits.') : [h('p.dim', {}, `Up to ${usd(max)} per deposit. Only deposit what you plan to use.`), cfg.notice.closesAt && h('p.dim', {}, `${cfg.app} is currently scheduled to run until ${endDate()}. `, h('a', { href: '/info' }, 'See the terms')), field('From wallet', from), field('Amount ($)', dAmt), dep], h('div', { style: 'margin-top:12px' }, wait),
+    h('section.card', {}, h('h2', {}, 'Deposit USDG'), closed ? h('p', {}, 'The service has closed and no longer accepts deposits.') : [h('p.dim', {}, `Up to ${usd(max)} per deposit. Only deposit what you plan to use.`), h('p.dim', {}, h('a', { href: '/info' }, 'Read the terms before you deposit')), field('From wallet', from), field('Amount ($)', dAmt), dep], h('div', { style: 'margin-top:12px' }, wait),
       h('details', {}, h('summary', {}, 'Send manually or check a transaction'), h('p.dim', { style: 'margin-top:8px' }, `Send only USDG on ${net}, from a wallet linked above. Transfers straight from an exchange are not detected automatically.`), h('p.key', {}, cfg.chain.treasury), copy(cfg.chain.treasury, 'Copy deposit address'), h('div', { style: 'margin-top:12px' }, field('Transaction hash', hash)), check)),
     h('section.card', {}, h('h2', {}, 'Withdraw USDG'), h('p.dim', {}, 'The operator sends withdrawals by hand, so they are not instant. The amount is locked once requested.'), field('To wallet', to), field('Amount ($)', wAmt), h('div.row', { style: 'margin-bottom:12px' }, btn('Use full balance', () => { wAmt.value = String(my().balances.USD.available / 1e6) }, '.alt')), wd, h('div', { style: 'margin-top:12px' }, wds)),
   ] : h('section.card', {}, h('h2', {}, 'Deposit and withdraw'), h('p.dim', {}, 'Not enabled in this version.'))
@@ -289,12 +288,12 @@ function wallet() {
 }
 /** Open without login, so prospective users and coin buyers know the terms first. */
 function info(): Kid[] {
-  const s = NET[cfg.chain.id]?.scan, end = cfg.notice.closesAt, real = cfg.env === 'mainnet', max = usd(cfg.limits.suggestedMaxDepositUsd * 1e6)
+  const s = NET[cfg.chain.id]?.scan, end = cfg.notice.limited, real = cfg.env === 'mainnet', max = usd(cfg.limits.suggestedMaxDepositUsd * 1e6)
   const addr = (a: string | null, none: string) => !a ? none : h('div', {}, h('div.key', {}, s ? h('a', { href: `${s}/address/${a}`, target: '_blank', rel: 'noopener noreferrer' }, a) : a), h('div', { style: 'margin-top:8px' }, copy(a, 'Copy address')))
   const sec = (t: string, ...k: Kid[]) => h('section.card', {}, h('h2', {}, t), ...k), p = (t: string) => h('p', {}, t)
   return [head('Info and transparency', 'Read this before you deposit or buy the coin.'), h('div.two', {}, h('div.stack', {},
-    sec('How long this service runs', p(end ? `Closes permanently on ${new Date(end).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' })}, your local time.` : 'This is a test version. Balances here have no cash value.'),
-      p('At closing, all orders and positions are settled, AI credits are bought back at the buyback price, and withdrawals are created to your linked wallet. Withdraw before that date if you can.')),
+    sec('How long this service runs', p(end ? `${cfg.app} is a limited run, and the closing date is not final. It could close within days of launch, or be extended. Updates will be posted here and on X.` : 'This is a test version. Balances here have no cash value.'),
+      p('At closing, all orders and positions are settled, AI credits are bought back at the buyback price, and withdrawals are created to your linked wallet. Withdraw before closing if you can.')),
     sec('Coin', h('p', {}, 'Ticker: ', ticker()), p(end || cfg.notice.coin ? 'The coin linked to this app has no use after the service closes. It is not a share, not a claim on the treasury, and does not promise any profit.' : 'There is no coin for this test version yet.'), addr(cfg.notice.coin, end ? 'The coin address has not been announced. Ignore any coin that claims to be ours.' : '')),
     sec('Chat privacy', p(cfg.notice.privacy), p('Never send passwords, seed phrases, private keys, or personal data in chat.')),
     sec('Risks', p('The operator holds funds in the treasury and sends withdrawals by hand. You have to trust the operator for this.'), p('There has been no outside security audit.'), p(`The suggested limit is ${max} per deposit. Do not deposit money you cannot afford to lose.`))),

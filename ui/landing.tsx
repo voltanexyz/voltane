@@ -34,7 +34,7 @@ function Landing({ cfg, markets, history, action, busy, onLogin }: LandingProps)
     ['Who holds my funds?', 'The operator, in one treasury address you can check on the explorer. Withdrawals are sent by hand, so they are not instant.'],
     ['Can anyone read my chats?', cfg.notice.privacy],
     ['Why do prices move?', 'Prices follow trades between users. The buyback price is the floor and the issue price is the ceiling, so they never leave that range.'],
-    ['How long will this run?', cfg.notice.closesAt ? <>The current schedule and what happens to balances are on the <a href="/info">Info page</a>. Read it before you deposit or buy the coin.</> : 'This service is designed to run for a short time. The closing date will be posted here before any real money comes in.'],
+    ['How long will this run?', cfg.notice.limited ? <>The current schedule and what happens to balances are on the <a href="/info">Info page</a>. Read it before you deposit or buy the coin.</> : 'This service is designed to run for a short time. The closing date will be posted here before any real money comes in.'],
   ]
   return (
     <>
@@ -44,7 +44,7 @@ function Landing({ cfg, markets, history, action, busy, onLogin }: LandingProps)
           <p className="lead">{new Intl.ListFormat('en').format(markets.map((x) => x.maker))} tokens, by the million. Use what you need in chat or through your agent. Sell, rent out, or lend what remains.</p>
           <button type="button" className="go" disabled={busy} onClick={onLogin}>{action}</button>
           <Contract ca={cfg.notice.coin} ticker={cfg.notice.ticker} />
-          <p className="fine">{cfg.notice.closesAt ? <>Before you deposit or buy the coin, <a href="/info">read the terms</a>.</> : cfg.notice.text}</p>
+          {!cfg.notice.limited && <p className="fine">{cfg.notice.text}</p>}
         </div>
         <Dispenser grades={markets} selected={sel} onSelect={setSel} max={Math.min(20, cfg.limits.suggestedMaxDepositUsd)} />
       </div></section>
