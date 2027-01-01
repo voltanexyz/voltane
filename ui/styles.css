@@ -1,0 +1,7 @@
+@layer theme, base, app, components, utilities;
+@import "tailwindcss" source("./");
+@import "./app.css" layer(app);
+@import "./landing.css" layer(app);
+@theme {
+  --font-sans: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
+}
